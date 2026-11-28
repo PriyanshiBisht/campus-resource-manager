@@ -102,11 +102,15 @@
         <small class="ms-2"><%= comment.content %></small>
       </div>
       <% if(user && comment.user && comment.user._id.toString() === user.userid.toString()) { %>
-        <a href="/deletecomment/<%= comment._id %>" class="text-danger ms-2" style="font-size:0.75rem;">✕</a>
+        <form action="/deletecomment/<%= comment._id %>" method="POST" class="d-inline ms-2" onsubmit="return confirm('Delete this comment?')">
+          <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+          <button type="submit" class="btn btn-link text-danger p-0 border-0" style="font-size:0.75rem; text-decoration:none; vertical-align:middle;">✕</button>
+        </form>
       <% } %>
     </div>
   <% }) %>
   <form action="/comment/<%= post._id %>" method="POST" class="d-flex gap-2 mt-2">
+    <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
     <input type="text" name="content" class="form-control form-control-sm rounded-pill" placeholder="Add a comment..." required>
     <button type="submit" class="btn btn-sm btn-primary rounded-pill px-3">Post</button>
   </form>

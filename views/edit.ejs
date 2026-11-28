@@ -63,6 +63,7 @@
       </div>
     <div class="right">
         <form  action="/edit/<%= post._id %>" method="post" class="form-box">
+            <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
             <h2>Edit Your Post</h2>
 <textarea name="content" class="form-control mb-2">
 <%= post.content %>

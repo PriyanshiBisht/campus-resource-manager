@@ -49,6 +49,7 @@
     </div>
     <div class="right">
         <form  action="/login"  method="post" class="form-box">
+            <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
          <h2>Welcome Back</h2> 
       <input  class="mb-4 p-3 form-control w-100" type="email"  name="email" placeholder="College Email">
       <input  class="mb-4 p-3 form-control w-100" type="password" name="password" placeholder="Password">

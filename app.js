@@ -35,6 +35,69 @@ app.use(express.urlencoded({extended:true}));
 app.use(cookieParser());
 const bcrypt = require('bcrypt');
 const jwt = require ('jsonwebtoken');
+
+if (!process.env.JWT_SECRET) {
+  console.error("FATAL: JWT_SECRET environment variable is not set. Exiting.");
+  process.exit(1);
+}
+
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax",
+  maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days in milliseconds
+};
+
+const crypto = require('crypto');
+
+// CSRF Protection Middleware
+app.use((req, res, next) => {
+  let csrfSecret = req.cookies && req.cookies._csrf;
+  if (!csrfSecret) {
+    csrfSecret = crypto.randomBytes(32).toString("hex");
+    res.cookie("_csrf", csrfSecret, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax"
+    });
+    if (req.cookies) {
+      req.cookies._csrf = csrfSecret;
+    }
+  }
+
+  const csrfToken = crypto.createHmac("sha256", process.env.JWT_SECRET).update(csrfSecret).digest("hex");
+  res.locals.csrfToken = csrfToken;
+
+  const originalRender = res.render;
+  res.render = function (view, options, callback) {
+    if (typeof options === "function") {
+      callback = options;
+      options = {};
+    }
+    options = options || {};
+    if (typeof options === "object" && !options.csrfToken) {
+      options.csrfToken = csrfToken;
+    }
+    return originalRender.call(this, view, options, callback);
+  };
+
+  if (req.method === "POST") {
+    const clientToken = req.body?._csrf || req.query?._csrf || req.headers["x-csrf-token"] || req.headers["csrf-token"];
+
+    if (!clientToken || typeof clientToken !== "string") {
+      return res.status(403).send("CSRF token missing or invalid");
+    }
+
+    const expectedBuffer = Buffer.from(csrfToken);
+    const clientBuffer = Buffer.from(clientToken);
+
+    if (clientBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(clientBuffer, expectedBuffer)) {
+      return res.status(403).send("CSRF token missing or invalid");
+    }
+  }
+
+  next();
+});
 app.get('/',(req,res)=>{
     res.render("index");
 });
@@ -68,17 +131,25 @@ else{
  await post.save(); 
  res.json({ liked: post.likes.includes(req.user.userid), likesCount: post.likes.length });
 });
-app.get("/delete/:id", isLoggedIn, async (req, res) => {
-  let post = await postModel.findById(req.params.id);
+app.post("/delete/:id", isLoggedIn, async (req, res) => {
+  try {
+    let post = await postModel.findById(req.params.id);
 
-  if (!post) return res.send("Post not found");
+    if (!post) return res.status(404).send("Post not found");
 
-  if (post.user.toString() !== req.user.userid.toString()) {
-    return res.send("Unauthorized");
+    if (!post.user || post.user.toString() !== req.user.userid.toString()) {
+      return res.status(403).send("Unauthorized");
+    }
+
+    await postModel.findByIdAndDelete(req.params.id);
+    res.redirect("/profile");
+  } catch (err) {
+    if (err.name === "CastError") {
+      return res.status(404).send("Post not found");
+    }
+    console.error(err);
+    res.status(500).send("Server error");
   }
-
-  await postModel.findByIdAndDelete(req.params.id);
-  res.redirect("/profile");
 });
 app.get("/edit/:id", isLoggedIn, async (req, res) => {
   let post = await postModel.findById(req.params.id);
@@ -133,8 +204,8 @@ app.post('/register', async(req,res)=>{
             email,
             password:hash
         });
-        let token = jwt.sign({email:email,userid:user._id},"secret");
-        res.cookie("token",token);
+        let token = jwt.sign({email:email,userid:user._id}, process.env.JWT_SECRET, { expiresIn: "7d" });
+        res.cookie("token",token, COOKIE_OPTIONS);
       res.redirect("/profile");
         })
      
@@ -148,15 +219,15 @@ let {email,password}=req.body;
     bcrypt.compare(password,user.password,function (err,result){
         if(result) { 
            
-        let token = jwt.sign({email:email,userid:user._id},"secret");
-        res.cookie("token",token);
+        let token = jwt.sign({email:email,userid:user._id}, process.env.JWT_SECRET, { expiresIn: "7d" });
+        res.cookie("token",token, COOKIE_OPTIONS);
          res.status(200).redirect("/profile");
     }
        else res.redirect("/login"); 
     })
 });
 app.get('/logout',(req,res)=>{
-res.cookie("token","");
+res.clearCookie("token", COOKIE_OPTIONS);
 res.redirect("/login");
 });
 app.post("/create-post", isLoggedIn, async (req, res) => {
@@ -197,9 +268,27 @@ app.post("/sell", isLoggedIn, upload.single("image"), async (req, res) => {
     res.send("Error uploading item");
   }
 });
-app.get("/deleteitem/:id", isLoggedIn, async (req, res) => {
-  await itemModel.findByIdAndDelete(req.params.id);
-  res.redirect("/marketplace");
+app.post("/deleteitem/:id", isLoggedIn, async (req, res) => {
+  try {
+    const item = await itemModel.findById(req.params.id);
+
+    if (!item) {
+      return res.status(404).send("Item not found");
+    }
+
+    if (!item.user || item.user.toString() !== req.user.userid.toString()) {
+      return res.status(403).send("Unauthorized");
+    }
+
+    await itemModel.findByIdAndDelete(req.params.id);
+    res.redirect("/marketplace");
+  } catch (err) {
+    if (err.name === "CastError") {
+      return res.status(404).send("Item not found");
+    }
+    console.error(err);
+    res.status(500).send("Server error");
+  }
 });
 app.get("/marketplace", isLoggedIn, async (req, res) => {
   
@@ -237,9 +326,31 @@ app.post("/comment/:postId", isLoggedIn, async (req, res) => {
   res.redirect("/discussion");
 });
 
-app.get("/deletecomment/:id", isLoggedIn, async (req, res) => {
-  await commentModel.findByIdAndDelete(req.params.id);
-  res.redirect("/discussion");
+app.post("/deletecomment/:id", isLoggedIn, async (req, res) => {
+  try {
+    const comment = await commentModel.findById(req.params.id);
+
+    if (!comment) {
+      return res.status(404).send("Comment not found");
+    }
+
+    if (!comment.user || comment.user.toString() !== req.user.userid.toString()) {
+      return res.status(403).send("Unauthorized");
+    }
+
+    await commentModel.findByIdAndDelete(req.params.id);
+    res.redirect("/discussion");
+  } catch (err) {
+    if (err.name === "CastError") {
+      return res.status(404).send("Comment not found");
+    }
+    console.error(err);
+    res.status(500).send("Server error");
+  }
+});
+
+app.get(["/delete/:id", "/deleteitem/:id", "/deletecomment/:id"], (req, res) => {
+  res.status(405).send("Method Not Allowed: Deletion must be performed via POST with CSRF protection");
 });
 function isLoggedIn(req, res, next) {
   res.setHeader("Cache-Control", "no-store");
@@ -250,7 +361,7 @@ function isLoggedIn(req, res, next) {
     }
 
     try {
-        const decoded = jwt.verify(token, "secret");
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
         req.user = decoded;
         next();
     } catch (err) {

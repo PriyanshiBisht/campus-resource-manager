@@ -63,6 +63,7 @@
       </div>
     <div class="right">
         <form  action="/create-post" method="post" class="form-box">
+            <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
             <h2>Create Your Post</h2>
           <textarea name="content" id="postContent" class="form-control" placeholder="What's on your mind?" required></textarea>
 <input type="text" id="ideaInput" class="form-control mt-2" placeholder="Rough idea? e.g. ml workshop april 25">
@@ -87,7 +88,10 @@
     document.getElementById('aiStatus').textContent = 'Generating...';
     const res = await fetch('/generate-post', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': '<%= locals.csrfToken || "" %>'
+      },
       body: JSON.stringify({ idea })
     });
     const data = await res.json();

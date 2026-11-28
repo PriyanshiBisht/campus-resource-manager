@@ -91,8 +91,10 @@
    Contact Seller
 </a>
 <% if (item.user && item.user._id.toString() === user._id.toString()) { %>
-  
-  <a href="/deleteitem/<%= item._id %>" class="btn btn-danger btn-sm mt-2" onclick="return confirm('Mark this item as sold and remove it?')">Mark as Sold 🗑️</a>
+  <form action="/deleteitem/<%= item._id %>" method="POST" class="w-100 mt-2" onsubmit="return confirm('Mark this item as sold and remove it?')">
+    <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+    <button type="submit" class="btn btn-danger btn-sm w-100">Mark as Sold 🗑️</button>
+  </form>
 <% } %>
 
           </div>
