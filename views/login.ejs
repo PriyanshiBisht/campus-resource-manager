@@ -9,39 +9,7 @@
     <title>Home</title>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-  <div class="container-fluid">
-    
-    <!-- Logo -->
-    <a class="navbar-brand fw-bold" href="#">CampusSync</a>
-
-    <!-- Toggle button (mobile) -->
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-
-    <!-- Links -->
-    <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="navbar-nav ms-auto">
-
-        <li class="nav-item">
-          <a class="nav-link active" href="/">Home</a>
-        </li>
-
-
-        <li class="nav-item">
-          <a class="nav-link" href="/discussion">Discussion</a>
-        </li>
-
-        <li class="nav-item">
-          <a class="nav-link text-warning fw-bold" href="/marketplace">Buy Item</a>
-        </li>
-
-      </ul>
-    </div>
-
-  </div>
-</nav>
+    <%- include('partials/navbar', { activePage: 'login' }) %>
  <div class="container">
     <div class="left">
         <h1>Your Campus,<br><span class="f-style">Reimagined</span></h1>
@@ -50,11 +18,21 @@
     <div class="right">
         <form  action="/login"  method="post" class="form-box">
             <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
-         <h2>Welcome Back</h2> 
-      <input  class="mb-4 p-3 form-control w-100" type="email"  name="email" placeholder="College Email">
-      <input  class="mb-4 p-3 form-control w-100" type="password" name="password" placeholder="Password">
+            <input type="hidden" name="returnTo" value="<%= typeof returnTo !== 'undefined' ? returnTo : '' %>">
+         <h2 class="mb-3">Welcome Back</h2> 
+
+         <% if (typeof returnTo !== 'undefined' && returnTo) { %>
+           <div class="alert alert-info py-2 small">Please log in to continue.</div>
+         <% } %>
+
+         <% if (typeof error !== 'undefined' && error) { %>
+           <div class="alert alert-danger py-2 small"><%= error %></div>
+         <% } %>
+
+      <input  class="mb-4 p-3 form-control w-100" type="email"  name="email" placeholder="College Email" required>
+      <input  class="mb-4 p-3 form-control w-100" type="password" name="password" placeholder="Password" required>
 <div>
- <button class="mb-5 btn btn-primary w-100">Login</button>
+ <button class="mb-4 btn btn-primary w-100">Login</button>
 </div>
      
 

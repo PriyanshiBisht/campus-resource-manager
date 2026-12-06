@@ -31,7 +31,8 @@ body{
   align-items: center;
 }
 .form-box {
-  height: 450px;  
+  min-height: 450px;  
+  height: auto;
   width: 400px;
   background-color:#ffffff;
   padding: 30px;

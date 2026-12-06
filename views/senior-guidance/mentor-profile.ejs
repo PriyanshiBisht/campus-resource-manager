@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= mentor.fullName %> | Mentor Profile</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link rel="stylesheet" href="/guidance.css">
+</head>
+<body>
+  <%- include('../partials/navbar', { activePage: 'senior-guidance' }) %>
+
+  <div class="container mt-4">
+    <div class="mb-3">
+      <a href="/senior-guidance" class="btn btn-outline-dark btn-sm">&larr; Back to Senior Guidance</a>
+    </div>
+
+    <div class="card shadow-sm p-4 mb-4 rounded-3" style="border: 2px solid rgb(180, 160, 200);">
+      <div class="d-flex flex-column flex-md-row align-items-md-center gap-4">
+        <% if (mentor.profilePicture) { %>
+          <img src="<%= mentor.profilePicture %>" alt="<%= mentor.fullName %>" class="mentor-avatar-lg border">
+        <% } else { %>
+          <div class="mentor-avatar-fallback-lg bg-primary text-white">
+            <%= mentor.fullName ? mentor.fullName.trim().charAt(0).toUpperCase() : 'S' %>
+          </div>
+        <% } %>
+
+        <div class="flex-grow-1">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <h3 class="fw-bold mb-0"><%= mentor.fullName %></h3>
+            <span class="badge bg-success">Verified Senior</span>
+          </div>
+          <p class="text-primary mb-1">
+            <%= mentor.department %> &middot; Class of <%= mentor.graduationYear %>
+            <% if (mentor.currentRoleOrCompany) { %>
+              &middot; <%= mentor.currentRoleOrCompany %>
+            <% } %>
+          </p>
+          <p class="text-muted small mb-2">@<%= mentor.user.username %></p>
+          <p class="mb-3"><%= mentor.bio %></p>
+
+          <% if (mentor.skills && mentor.skills.length > 0) { %>
+            <div class="d-flex flex-wrap gap-2">
+              <% mentor.skills.forEach(skill => { %>
+                <span class="badge bg-light text-dark border fw-normal"><%= skill %></span>
+              <% }) %>
+            </div>
+          <% } %>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-12 col-lg-7">
+        <h4 class="fw-bold mb-3">Guidance Posts (<%= posts.length %>)</h4>
+        <% if (posts.length === 0) { %>
+          <div class="card shadow-sm border-0 p-4 text-muted">
+            No guidance posts published by this mentor yet.
+          </div>
+        <% } else { %>
+          <div class="d-flex flex-column gap-3">
+            <% posts.forEach(post => { %>
+              <div class="card shadow-sm border-0 p-3 rounded-3">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="badge bg-primary"><%= post.category %></span>
+                  <small class="text-muted"><%= new Date(post.createdAt).toDateString() %></small>
+                </div>
+                <h5 class="fw-bold mb-2"><%= post.title %></h5>
+                <p class="text-muted small mb-3">
+                  <%= post.summary || (post.content.length > 150 ? post.content.substring(0, 147) + '...' : post.content) %>
+                </p>
+                <a href="/senior-guidance/posts/<%= post._id %>" class="btn btn-primary btn-sm align-self-start">Read More</a>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+
+      <div class="col-12 col-lg-5">
+        <h4 class="fw-bold mb-3">Shared Resources (<%= resources.length %>)</h4>
+        <% if (resources.length === 0) { %>
+          <div class="card shadow-sm border-0 p-4 text-muted">
+            No resources shared by this mentor yet.
+          </div>
+        <% } else { %>
+          <div class="d-flex flex-column gap-3">
+            <% resources.forEach(resItem => { %>
+              <div class="card shadow-sm border-0 p-3 rounded-3">
+                <div class="d-flex gap-2 mb-1">
+                  <span class="badge bg-primary"><%= resItem.category %></span>
+                  <span class="badge bg-light text-dark border"><%= resItem.resourceType %></span>
+                </div>
+                <h6 class="fw-bold mb-1"><%= resItem.title %></h6>
+                <% if (resItem.description) { %>
+                  <p class="small text-muted mb-2"><%= resItem.description %></p>
+                <% } %>
+                <a href="<%= resItem.url %>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm align-self-start">
+                  Open Resource
+                </a>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+  <%- include('../partials/footer') %>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+</body>
+</html>

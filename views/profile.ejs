@@ -9,63 +9,138 @@
     <title>Home</title>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-  <div class="container-fluid">
-    
-    <!-- Logo -->
-    <a class="navbar-brand fw-bold">CampusSync</a>
-
-    <!-- Toggle button (mobile) -->
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-
-    <!-- Links -->
-    <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="navbar-nav ms-auto">
-
-
-        <li class="nav-item">
-          <a class="nav-link active" href="/discussion">Discussion</a>
-        </li>
-
-        <li class="nav-item">
-          <a class="nav-link text-warning fw-bold" href="/marketplace">Buy Item</a>
-        </li>
-
-      <li class="nav-item">
-  <a class="nav-link text-primary fw-bold" href="/profile">Profile</a>
-</li>
-         <li class="nav-item">
-         
-          <a class="btn btn-outline-danger ms-lg-3 mt-2 mt-lg-0" href="/logout">Logout</a>
-        </li>
-
-      </ul>
+    <%- include('partials/navbar', { activePage: 'profile' }) %>
+<div class="container-fluid mt-4 px-4 pb-5">
+  <% if (typeof success !== 'undefined' && success) { %>
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+      <%= success %>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
     </div>
+  <% } %>
+  <% if (typeof error !== 'undefined' && error) { %>
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+      <%= error %>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+  <% } %>
 
-  </div>
-</nav>
-<div class="container-fluid mt-4 px-4">
-  <div class="row">
+  <div class="row g-4">
 
     <!-- LEFT SIDE - Profile Card -->
     <div class="col-12 col-md-3">
       <div class="card shadow-sm p-4 text-center mb-3" style="border: 2px solid rgb(180, 160, 200);">
         <div style="font-size: 4rem;">👤</div>
         <h4 class="fw-bold mt-2"><%= user.username %></h4>
+        <div class="mb-2">
+          <span class="badge bg-primary rounded-pill px-3 py-1">
+            <%= (user.role || 'student') === 'senior' ? 'Senior' : 'Student' %>
+          </span>
+          <% if (user.role === 'senior') { %>
+            <span class="badge rounded-pill px-2 py-1 <%= user.seniorStatus === 'approved' ? 'bg-success' : 'bg-warning text-dark' %>">
+              <%= user.seniorStatus || 'pending' %>
+            </span>
+          <% } %>
+        </div>
         <p class="text-muted small mb-1"><%= user.email %></p>
         <hr>
         <p class="mb-1 small"><strong>Posts:</strong> <%= myPosts.length %></p>
+        <p class="mb-1 small"><strong>Questions Asked:</strong> <%= typeof myQuestions !== 'undefined' ? myQuestions.length : 0 %></p>
+        <p class="mb-1 small"><strong>Saved Guides:</strong> <%= typeof bookmarkedPosts !== 'undefined' ? bookmarkedPosts.length : 0 %></p>
         <p class="mb-3 small"><strong>Joined:</strong> <%= new Date(user._id.getTimestamp()).toDateString() %></p>
+
+        <% if (user.role === 'senior') { %>
+          <a href="/senior/dashboard" class="btn btn-primary btn-sm w-100 mb-2">Senior Dashboard</a>
+        <% } %>
         <a href="/sell" class="btn btn-outline-primary btn-sm w-100 mb-2">Sell a Resource</a>
         <a href="/create" class="btn btn-outline-primary btn-sm w-100">Create Post</a>
       </div>
     </div>
 
-    <!-- RIGHT SIDE - Posts -->
+    <!-- RIGHT SIDE - Student Dashboard & Posts -->
     <div class="col-12 col-md-9">
+      <!-- My Submitted Questions & Answers -->
+      <div id="my-questions" class="card shadow-sm p-3 p-md-4 mb-4 rounded-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <h4 class="fw-bold mb-0">My Questions &amp; Senior Answers (<%= typeof myQuestions !== 'undefined' ? myQuestions.length : 0 %>)</h4>
+          <% if ((user.role || 'student') === 'student') { %>
+            <a href="/senior-guidance#ask-senior" class="btn btn-outline-primary btn-sm">Have a question? Ask a Senior</a>
+          <% } %>
+        </div>
+        <% if (typeof myQuestions === 'undefined' || myQuestions.length === 0) { %>
+          <p class="text-muted small mb-0">
+            You haven't asked any senior questions yet.
+            <% if ((user.role || 'student') === 'student') { %>
+              <a href="/senior-guidance#ask-senior">Have a question? Ask a Senior</a>.
+            <% } %>
+          </p>
+        <% } else { %>
+          <div class="d-flex flex-column gap-3">
+            <% myQuestions.forEach(q => { %>
+              <div class="border rounded p-3 bg-light">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary"><%= q.category %></span>
+                    <span class="badge <%= q.status === 'answered' ? 'bg-success' : 'bg-warning text-dark' %>">
+                      <%= q.status === 'answered' ? 'Answered' : 'Awaiting Answer' %>
+                    </span>
+                  </div>
+                  <small class="text-muted"><%= new Date(q.createdAt).toDateString() %></small>
+                </div>
+                <p class="fw-semibold mb-2"><%= q.questionText %></p>
+                <% if (q.answers && q.answers.length > 0) { %>
+                  <div class="d-flex flex-column gap-2">
+                    <% q.answers.forEach(ans => { %>
+                      <div class="bg-white border rounded p-2 small">
+                        <span class="fw-semibold text-primary">@<%= ans.answeredBy ? ans.answeredBy.username : 'Senior' %>:</span>
+                        <span><%= ans.answerText %></span>
+                      </div>
+                    <% }) %>
+                  </div>
+                <% } %>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+
+      <!-- Bookmarked Guidance Posts -->
+      <div id="bookmarked-posts" class="card shadow-sm p-3 p-md-4 mb-4 rounded-3">
+        <h4 class="fw-bold mb-3">Bookmarked Guidance Posts (<%= typeof bookmarkedPosts !== 'undefined' ? bookmarkedPosts.length : 0 %>)</h4>
+        <% if (typeof bookmarkedPosts === 'undefined' || bookmarkedPosts.length === 0) { %>
+          <p class="text-muted small mb-0">No bookmarked guidance posts yet. Save useful guides from <a href="/senior-guidance#latest-guidance">Senior Guidance</a>.</p>
+        <% } else { %>
+          <div class="row g-3">
+            <% bookmarkedPosts.forEach(bPost => { %>
+              <div class="col-12 col-md-6">
+                <div class="border rounded p-3 h-100 d-flex flex-column bg-light">
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="badge bg-primary"><%= bPost.category %></span>
+                    <small class="text-muted"><%= new Date(bPost.createdAt).toDateString() %></small>
+                  </div>
+                  <h6 class="fw-bold mb-1"><%= bPost.title %></h6>
+                  <p class="small text-muted mb-3 flex-grow-1"><%= bPost.summary %></p>
+                  <div class="d-flex gap-2">
+                    <a href="/senior-guidance/posts/<%= bPost._id %>" class="btn btn-primary btn-sm">Read More</a>
+                    <form action="/senior-guidance/posts/<%= bPost._id %>/bookmark" method="POST" class="d-inline">
+                      <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+                      <input type="hidden" name="redirectTo" value="/profile#bookmarked-posts">
+                      <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+
       <h2 class="mb-3">My Posts</h2>
+
+      <% if (myPosts.length === 0) { %>
+        <div class="card shadow-sm p-4 text-muted">
+          No discussion posts yet. <a href="/create">Create your first post</a>.
+        </div>
+      <% } %>
 
       <% myPosts.forEach(post => { %>
         <div class="card shadow-sm mb-3 p-3 rounded-3 w-100">

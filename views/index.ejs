@@ -9,39 +9,7 @@
     <title>Home</title>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-  <div class="container-fluid">
-    
-    <!-- Logo -->
-    <a class="navbar-brand fw-bold">CampusSync</a>
-
-    <!-- Toggle button (mobile) -->
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-
-    <!-- Links -->
-    <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="navbar-nav ms-auto">
-
-        <li class="nav-item">
-          <a class="nav-link active" href="/">Home</a>
-        </li>
-
-        <li class="nav-item">
-          <a class="nav-link" href="/discussion">Discussion</a>
-        </li>
-
-        <li class="nav-item">
-          <a class="nav-link text-warning fw-bold" href="/marketplace">Buy Item</a>
-        </li>
-
-
-      </ul>
-    </div>
-
-  </div>
-</nav>
+    <%- include('partials/navbar', { activePage: 'home' }) %>
  <div class="container">
     <div class="left">
         <h1>Your Campus,<br><span class="f-style">Reimagined</span></h1>
@@ -50,21 +18,50 @@
     <div class="right">
         <form  action="/register"  method="post" class="form-box">
             <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
-            <h2>Create Your Account</h2>
-           <input  class="mb-4 p-3 form-control w-100" type="text" name="username" placeholder="Enter Username"> 
-      <input  class="mb-4 p-3 form-control w-100" type="email"  name="email" placeholder="College Email">
-      <input  class="mb-4 p-3 form-control w-100" type="password" name="password" placeholder="Password">
+            <h2 class="mb-3">Create Your Account</h2>
+
+            <% if (typeof error !== 'undefined' && error) { %>
+              <div class="alert alert-danger py-2 small"><%= error %></div>
+            <% } %>
+
+           <input  class="mb-3 p-2 form-control w-100" type="text" name="username" placeholder="Enter Username" required> 
+      <input  class="mb-3 p-2 form-control w-100" type="email"  name="email" placeholder="College Email" required>
+      <input  class="mb-3 p-2 form-control w-100" type="password" name="password" placeholder="Password" required>
+
+      <div class="mb-3">
+        <label class="form-label small fw-semibold mb-1">Register as</label>
+        <select name="role" id="roleSelect" class="form-select" required>
+          <option value="student" selected>Student</option>
+          <option value="senior">Senior (Requires Verification)</option>
+        </select>
+      </div>
+
+      <div id="seniorFields" class="mb-3 p-2 rounded bg-light border" style="display: none;">
+        <small class="text-muted d-block mb-2">Senior accounts start as pending until verified.</small>
+        <input class="mb-2 form-control form-control-sm" type="text" name="department" placeholder="Department (e.g. CSE)">
+        <input class="mb-2 form-control form-control-sm" type="number" name="graduationYear" min="1990" max="2040" placeholder="Graduation Year (e.g. 2026)">
+        <input class="form-control form-control-sm" type="text" name="verificationNote" placeholder="Roll No / Alumni ID / LinkedIn (optional)">
+      </div>
+
 <div>
- <button class="mb-5 btn btn-primary w-100">Register</button>
+ <button class="mb-3 btn btn-primary w-100">Register</button>
 </div>
      
 
-      <p>Already have an account? <a href="/login">Login</a></p>
+      <p class="mb-0">Already have an account? <a href="/login">Login</a></p>
         </form>
     </div>
  </div>
  
-
+<script>
+  const roleSelect = document.getElementById('roleSelect');
+  const seniorFields = document.getElementById('seniorFields');
+  if (roleSelect && seniorFields) {
+    roleSelect.addEventListener('change', function () {
+      seniorFields.style.display = this.value === 'senior' ? 'block' : 'none';
+    });
+  }
+</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
 </body>
 </html>

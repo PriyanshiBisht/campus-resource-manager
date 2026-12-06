@@ -1,0 +1,51 @@
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <div class="container-fluid">
+    <a class="navbar-brand fw-bold" href="<%= locals.currentUser ? (locals.currentUser.role === 'senior' ? '/senior/dashboard' : '/profile') : '/' %>">CampusSync</a>
+
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse" id="navbarNav">
+      <ul class="navbar-nav ms-auto">
+        <% if (!locals.currentUser) { %>
+          <li class="nav-item">
+            <a class="nav-link <%= activePage === 'home' ? 'active' : '' %>" href="/">Home</a>
+          </li>
+        <% } %>
+
+        <li class="nav-item">
+          <a class="nav-link <%= activePage === 'senior-guidance' ? 'active' : '' %>" href="/senior-guidance">Senior Guidance</a>
+        </li>
+
+        <li class="nav-item">
+          <a class="nav-link <%= activePage === 'discussion' ? 'active' : '' %>" href="/discussion">Discussion</a>
+        </li>
+
+        <li class="nav-item">
+          <a class="nav-link text-warning fw-bold <%= activePage === 'marketplace' ? 'active' : '' %>" href="/marketplace">Buy Item</a>
+        </li>
+
+        <% if (locals.currentUser) { %>
+          <% if (locals.currentUser.role === 'senior') { %>
+            <li class="nav-item">
+              <a class="nav-link text-info fw-bold <%= activePage === 'senior-dashboard' ? 'active' : '' %>" href="/senior/dashboard">Senior Dashboard</a>
+            </li>
+          <% } %>
+
+          <li class="nav-item">
+            <a class="nav-link text-primary fw-bold <%= activePage === 'profile' ? 'active' : '' %>" href="/profile">Profile</a>
+          </li>
+
+          <li class="nav-item">
+            <a class="btn btn-outline-danger ms-lg-3 mt-2 mt-lg-0" href="/logout">Logout</a>
+          </li>
+        <% } else { %>
+          <li class="nav-item">
+            <a class="nav-link <%= activePage === 'login' ? 'active' : '' %>" href="/login">Login</a>
+          </li>
+        <% } %>
+      </ul>
+    </div>
+  </div>
+</nav>

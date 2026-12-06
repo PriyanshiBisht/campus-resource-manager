@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Senior Dashboard | CampusSync</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link rel="stylesheet" href="/guidance.css">
+</head>
+<body>
+  <%- include('../partials/navbar', { activePage: 'senior-dashboard' }) %>
+
+  <div class="container mt-4">
+    <div class="mb-4">
+      <h2 class="fw-bold mb-0">Senior Dashboard</h2>
+      <small class="text-muted">Signed in as <%= locals.currentUser ? locals.currentUser.username : 'Senior' %></small>
+    </div>
+
+    <% if (success) { %>
+      <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <%= success %>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    <% } %>
+    <% if (error) { %>
+      <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <%= error %>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+      </div>
+    <% } %>
+
+    <% if (!isApproved) { %>
+      <div class="row justify-content-center my-4">
+        <div class="col-12 col-lg-8">
+          <div class="card shadow-sm p-4 rounded-3" style="border: 2px solid rgb(180, 160, 200);">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+              <h4 class="fw-bold mb-0">Senior Verification Status</h4>
+              <span class="badge <%= seniorStatus === 'rejected' ? 'bg-danger' : 'bg-warning text-dark' %> text-uppercase">
+                <%= seniorStatus %>
+              </span>
+            </div>
+
+            <p class="text-muted mb-4">
+              <% if (seniorStatus === 'rejected') { %>
+                Your senior verification request was not approved. Please update your details below if you need another review.
+              <% } else { %>
+                Your Senior account is awaiting verification. Publishing a mentor profile, creating guidance posts, answering student questions, and sharing resources will unlock once approved.
+              <% } %>
+            </p>
+
+            <form action="/senior/verification" method="POST" class="border-top pt-3">
+              <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+              <h5 class="fw-semibold mb-3">Verification Details</h5>
+              <div class="row g-3">
+                <div class="col-12 col-md-6">
+                  <label class="form-label small fw-semibold">Department</label>
+                  <input type="text" name="department" class="form-control" value="<%= locals.currentUser && locals.currentUser.department ? locals.currentUser.department : '' %>" placeholder="e.g. Computer Science" required>
+                </div>
+                <div class="col-12 col-md-6">
+                  <label class="form-label small fw-semibold">Graduation Year</label>
+                  <input type="number" name="graduationYear" class="form-control" min="1990" max="2040" value="<%= locals.currentUser && locals.currentUser.graduationYear ? locals.currentUser.graduationYear : '' %>" placeholder="e.g. 2026">
+                </div>
+                <div class="col-12">
+                  <label class="form-label small fw-semibold">Verification Note (Roll No / Alumni ID / LinkedIn)</label>
+                  <textarea name="verificationNote" rows="3" class="form-control" placeholder="Provide details so campus admins can verify your senior status"><%= locals.currentUser && locals.currentUser.verificationNote ? locals.currentUser.verificationNote : '' %></textarea>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary mt-3">Save Verification Details</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    <% } else { %>
+      <!-- Summary Counts -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+          <div class="card shadow-sm border-0 p-3 text-center">
+            <h4 class="fw-bold text-primary mb-0"><%= stats.posts %></h4>
+            <small class="text-muted">My Guidance Posts</small>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card shadow-sm border-0 p-3 text-center">
+            <h4 class="fw-bold text-warning mb-0"><%= stats.openQuestions %></h4>
+            <small class="text-muted">Open Questions</small>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card shadow-sm border-0 p-3 text-center">
+            <h4 class="fw-bold text-success mb-0"><%= stats.answeredQuestions %></h4>
+            <small class="text-muted">Answered Questions</small>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card shadow-sm border-0 p-3 text-center">
+            <h4 class="fw-bold text-dark mb-0"><%= stats.resources %></h4>
+            <small class="text-muted">Shared Resources</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1. MENTOR PROFILE -->
+      <section id="mentor-profile-section" class="card shadow-sm p-4 rounded-3 mb-4" style="border: 2px solid rgb(180, 160, 200);">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+          <div>
+            <h4 class="fw-bold mb-0">Mentor Profile</h4>
+            <small class="text-muted">Manage your card in the Expert Mentors section</small>
+          </div>
+          <% if (mentorProfile) { %>
+            <a href="/senior-guidance/mentors/<%= mentorProfile._id %>" class="btn btn-outline-primary btn-sm">
+              View Public Profile
+            </a>
+          <% } %>
+        </div>
+
+        <form action="/senior/profile?_csrf=<%= locals.csrfToken || '' %>" method="POST" enctype="multipart/form-data">
+          <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <label class="form-label small fw-semibold">Full Name *</label>
+              <input type="text" name="fullName" class="form-control" value="<%= mentorProfile ? mentorProfile.fullName : (locals.currentUser ? locals.currentUser.username : '') %>" required>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small fw-semibold">Department *</label>
+              <input type="text" name="department" class="form-control" value="<%= mentorProfile ? mentorProfile.department : '' %>" placeholder="e.g. CSE" required>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small fw-semibold">Graduation Year *</label>
+              <input type="number" name="graduationYear" class="form-control" min="1990" max="2040" value="<%= mentorProfile ? mentorProfile.graduationYear : '' %>" placeholder="e.g. 2026" required>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label small fw-semibold">Current Role / Company (optional)</label>
+              <input type="text" name="currentRoleOrCompany" class="form-control" value="<%= mentorProfile ? mentorProfile.currentRoleOrCompany : '' %>" placeholder="e.g. SWE Intern">
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label small fw-semibold">Skills / Interests (comma-separated)</label>
+              <input type="text" name="skills" class="form-control" value="<%= mentorProfile && mentorProfile.skills ? mentorProfile.skills.join(', ') : '' %>" placeholder="DSA, Web Dev, Internships">
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label class="form-label small fw-semibold">Upload Profile Picture (optional)</label>
+              <input type="file" name="profilePicture" class="form-control" accept="image/png,image/jpeg,image/jpg">
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="form-label small fw-semibold">Or Profile Picture URL (optional)</label>
+              <input type="url" name="profilePictureUrl" class="form-control" value="<%= mentorProfile ? mentorProfile.profilePicture : '' %>" placeholder="https://...">
+            </div>
+
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Short Bio *</label>
+              <textarea name="bio" rows="3" class="form-control" minlength="15" maxlength="1000" placeholder="Tell students how you can help..." required><%= mentorProfile ? mentorProfile.bio : '' %></textarea>
+            </div>
+
+            <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="isPublished" id="isPublished" <%= !mentorProfile || mentorProfile.isPublished ? 'checked' : '' %>>
+                <label class="form-check-label small" for="isPublished">
+                  Show my profile in Expert Mentors
+                </label>
+              </div>
+              <button type="submit" class="btn btn-primary">
+                <%= mentorProfile ? 'Update Mentor Profile' : 'Create Mentor Profile' %>
+              </button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- 2. GUIDANCE POSTS -->
+      <section id="posts-section" class="row g-4 mb-4">
+        <div class="col-12 col-lg-5">
+          <div class="card shadow-sm border-0 p-4 rounded-3 h-100">
+            <h4 class="fw-bold mb-3">Create Guidance Post</h4>
+            <form action="/senior/posts" method="POST">
+              <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Title *</label>
+                <input type="text" name="title" class="form-control" minlength="5" maxlength="160" placeholder="e.g. Placement Preparation Roadmap" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Category *</label>
+                <select name="category" class="form-select" required>
+                  <% categories.forEach(cat => { %>
+                    <option value="<%= cat %>"><%= cat %></option>
+                  <% }) %>
+                </select>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Short Summary (optional)</label>
+                <input type="text" name="summary" class="form-control" maxlength="300" placeholder="Brief summary for the card">
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Content *</label>
+                <textarea name="content" rows="6" class="form-control" minlength="30" placeholder="Write your guidance post..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary w-100">Publish Post</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-12 col-lg-7">
+          <div class="card shadow-sm border-0 p-4 rounded-3 h-100">
+            <h4 class="fw-bold mb-3">My Guidance Posts (<%= myPosts.length %>)</h4>
+            <% if (myPosts.length === 0) { %>
+              <p class="text-muted">You haven't published any guidance posts yet.</p>
+            <% } else { %>
+              <div class="d-flex flex-column gap-3">
+                <% myPosts.forEach(post => { %>
+                  <div class="border rounded p-3 bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-2">
+                      <span class="badge bg-primary"><%= post.category %></span>
+                      <small class="text-muted"><%= new Date(post.createdAt).toDateString() %></small>
+                    </div>
+                    <h6 class="fw-bold mb-1"><%= post.title %></h6>
+                    <p class="small text-muted mb-2"><%= post.summary %></p>
+                    <div class="d-flex flex-wrap gap-2">
+                      <a href="/senior-guidance/posts/<%= post._id %>" class="btn btn-outline-primary btn-sm">View</a>
+                      <a href="/senior/posts/<%= post._id %>/edit" class="btn btn-warning btn-sm">Edit</a>
+                      <form action="/senior/posts/<%= post._id %>/delete" method="POST" class="d-inline" onsubmit="return confirm('Delete this guidance post?')">
+                        <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                      </form>
+                    </div>
+                  </div>
+                <% }) %>
+              </div>
+            <% } %>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. STUDENT QUESTIONS -->
+      <section id="questions-section" class="card shadow-sm border-0 p-4 rounded-3 mb-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <div>
+            <h4 class="fw-bold mb-0">Student Questions</h4>
+            <small class="text-muted">Answer student doubts below</small>
+          </div>
+          <div class="d-flex gap-2">
+            <a href="/senior/dashboard#questions-section" class="btn btn-sm rounded-pill <%= questionFilter === 'all' ? 'btn-dark' : 'btn-outline-dark' %>">All</a>
+            <a href="/senior/dashboard?qStatus=open#questions-section" class="btn btn-sm rounded-pill <%= questionFilter === 'open' ? 'btn-primary' : 'btn-outline-primary' %>">Open</a>
+            <a href="/senior/dashboard?qStatus=answered#questions-section" class="btn btn-sm rounded-pill <%= questionFilter === 'answered' ? 'btn-success' : 'btn-outline-success' %>">Answered</a>
+          </div>
+        </div>
+
+        <% if (questions.length === 0) { %>
+          <p class="text-muted mb-0">No student questions found for this filter.</p>
+        <% } else { %>
+          <div class="d-flex flex-column gap-3">
+            <% questions.forEach(q => { %>
+              <div class="border rounded p-3 bg-light">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary"><%= q.category %></span>
+                    <span class="badge <%= q.status === 'answered' ? 'bg-success' : 'bg-warning text-dark' %>">
+                      <%= q.status === 'answered' ? 'Answered' : 'Open' %>
+                    </span>
+                  </div>
+                  <small class="text-muted">
+                    Asked by @<%= q.askedBy ? q.askedBy.username : 'Student' %> &middot; <%= new Date(q.createdAt).toDateString() %>
+                  </small>
+                </div>
+
+                <p class="fw-semibold mb-2"><%= q.questionText %></p>
+
+                <% if (q.answers && q.answers.length > 0) { %>
+                  <div class="mb-3 d-flex flex-column gap-2">
+                    <% q.answers.forEach(ans => { %>
+                      <div class="bg-white border rounded p-2 small">
+                        <span class="fw-bold text-primary">@<%= ans.answeredBy ? ans.answeredBy.username : 'Senior' %>:</span>
+                        <span><%= ans.answerText %></span>
+                      </div>
+                    <% }) %>
+                  </div>
+                <% } %>
+
+                <form action="/senior/questions/<%= q._id %>/answer" method="POST" class="d-flex flex-column flex-sm-row gap-2">
+                  <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+                  <input type="text" name="answerText" class="form-control form-control-sm" minlength="5" maxlength="2500" placeholder="Write your answer..." required>
+                  <button type="submit" class="btn btn-primary btn-sm flex-shrink-0">
+                    <%= q.answers && q.answers.length > 0 ? 'Add Answer' : 'Submit Answer' %>
+                  </button>
+                </form>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </section>
+
+      <!-- 4. SHARED RESOURCES -->
+      <section id="resources-section" class="row g-4">
+        <div class="col-12 col-lg-5">
+          <div class="card shadow-sm border-0 p-4 rounded-3 h-100">
+            <h4 class="fw-bold mb-3">Share Useful Resource</h4>
+            <form action="/senior/resources" method="POST">
+              <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Title *</label>
+                <input type="text" name="title" class="form-control" minlength="3" maxlength="140" placeholder="e.g. DSA Interview Sheet" required>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">URL *</label>
+                <input type="url" name="url" class="form-control" placeholder="https://..." required>
+              </div>
+              <div class="row g-2 mb-3">
+                <div class="col-6">
+                  <label class="form-label small fw-semibold">Category *</label>
+                  <select name="category" class="form-select" required>
+                    <% categories.forEach(cat => { %>
+                      <option value="<%= cat %>"><%= cat %></option>
+                    <% }) %>
+                  </select>
+                </div>
+                <div class="col-6">
+                  <label class="form-label small fw-semibold">Type</label>
+                  <select name="resourceType" class="form-select">
+                    <% resourceTypes.forEach(rt => { %>
+                      <option value="<%= rt %>"><%= rt %></option>
+                    <% }) %>
+                  </select>
+                </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label small fw-semibold">Description (optional)</label>
+                <textarea name="description" rows="2" class="form-control" maxlength="400" placeholder="Short description..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary w-100">Share Resource</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-12 col-lg-7">
+          <div class="card shadow-sm border-0 p-4 rounded-3 h-100">
+            <h4 class="fw-bold mb-3">My Shared Resources (<%= myResources.length %>)</h4>
+            <% if (myResources.length === 0) { %>
+              <p class="text-muted">You haven't shared any resources yet.</p>
+            <% } else { %>
+              <div class="d-flex flex-column gap-3">
+                <% myResources.forEach(resItem => { %>
+                  <div class="border rounded p-3 bg-light d-flex justify-content-between align-items-center gap-3 flex-wrap">
+                    <div>
+                      <div class="d-flex gap-2 mb-1">
+                        <span class="badge bg-primary"><%= resItem.category %></span>
+                        <span class="badge bg-white text-dark border"><%= resItem.resourceType %></span>
+                      </div>
+                      <h6 class="fw-bold mb-1"><%= resItem.title %></h6>
+                      <% if (resItem.description) { %>
+                        <p class="small text-muted mb-0"><%= resItem.description %></p>
+                      <% } %>
+                    </div>
+                    <div class="d-flex gap-2">
+                      <a href="<%= resItem.url %>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary btn-sm">Open</a>
+                      <form action="/senior/resources/<%= resItem._id %>/delete" method="POST" onsubmit="return confirm('Remove this resource?')">
+                        <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+                        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                      </form>
+                    </div>
+                  </div>
+                <% }) %>
+              </div>
+            <% } %>
+          </div>
+        </div>
+      </section>
+    <% } %>
+  </div>
+
+  <%- include('../partials/footer') %>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+</body>
+</html>

@@ -7,6 +7,11 @@ const userModel = require("./models/user");
 const postModel = require("./models/post");
 const itemModel = require("./models/item");
 const commentModel = require("./models/comment");
+const guidancePostModel = require("./models/guidancePost");
+const seniorQuestionModel = require("./models/seniorQuestion");
+const { attachUser, isLoggedIn, getSafeReturnTo } = require("./middleware/auth");
+const seniorGuidanceRoutes = require("./routes/seniorGuidanceRoutes");
+const createSeniorDashboardRouter = require("./routes/seniorDashboardRoutes");
 const cloudinary = require("cloudinary").v2;
 
 cloudinary.config({
@@ -98,27 +103,56 @@ app.use((req, res, next) => {
 
   next();
 });
-app.get('/',(req,res)=>{
-    res.render("index");
+app.get('/', attachUser, (req,res)=>{
+    res.render("index", {
+      error: typeof req.query.error === "string" ? req.query.error : ""
+    });
 });
-app.get('/login',(req,res)=>{
-    res.render("login");
+app.get('/login', attachUser, (req,res)=>{
+    const returnTo = getSafeReturnTo(req.query.next, "");
+    res.render("login", {
+      error: typeof req.query.error === "string" ? req.query.error : "",
+      returnTo
+    });
 });
-app.get('/create',(req,res)=>{
+app.get('/create', isLoggedIn, (req,res)=>{
     res.render("create");
 });
-app.get('/sell',(req,res)=>{
+app.get('/sell', isLoggedIn, (req,res)=>{
     res.render("sell");
 });
 app.get("/profile", isLoggedIn, async (req, res) => {
+  try {
+    let user = await userModel.findById(req.user.userid).select("-password");
 
-    let user = await userModel.findById(req.user.userid);
-
-    let myPosts = await postModel.find({ 
-        user: req.user.userid  
+    let myPosts = await postModel.find({
+      user: req.user.userid
     }).populate("user");
 
-    res.render("profile", { myPosts, user });
+    let myQuestions = await seniorQuestionModel
+      .find({ askedBy: req.user.userid })
+      .populate("answers.answeredBy", "username")
+      .sort({ createdAt: -1 });
+
+    let bookmarkedPosts = await guidancePostModel
+      .find({ _id: { $in: user.bookmarks || [] } })
+      .populate("author", "username")
+      .populate("mentorProfile", "fullName department graduationYear")
+      .sort({ createdAt: -1 });
+
+    res.render("profile", {
+      myPosts,
+      user,
+      myQuestions,
+      bookmarkedPosts,
+      categories: guidancePostModel.CATEGORIES,
+      success: typeof req.query.success === "string" ? req.query.success : "",
+      error: typeof req.query.error === "string" ? req.query.error : ""
+    });
+  } catch (err) {
+    console.error("Error loading profile:", err);
+    res.status(500).send("Server error");
+  }
 });
 app.get("/like/:id",isLoggedIn,async(req,res)=>{
 let post= await postModel.findOne({  _id:req.params.id }).populate("user");
@@ -193,41 +227,193 @@ app.get("/discussion", isLoggedIn, async (req, res) => {
   res.render("discussion", { posts, user: req.user, selectedCategory: req.query.category || "", counts, comments });
 });
 
-app.post('/register', async(req,res)=>{
-    let {email, password,username}=req.body;
-    let user = await userModel.findOne({email});
-    if(user)return res.status(500).send("user already registered");
-    bcrypt.genSalt(10,(err,salt)=>{
-        bcrypt.hash(password,salt,async(err,hash)=>{
- let user = await userModel.create({
-            username,
-            email,
-            password:hash
-        });
-        let token = jwt.sign({email:email,userid:user._id}, process.env.JWT_SECRET, { expiresIn: "7d" });
-        res.cookie("token",token, COOKIE_OPTIONS);
-      res.redirect("/profile");
-        })
-     
-    })
+app.post('/register', async (req, res) => {
+  try {
+    const username = typeof req.body.username === "string" ? req.body.username.trim() : "";
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+    const rawRole = typeof req.body.role === "string" ? req.body.role.trim().toLowerCase() : "student";
+    const role = rawRole === "senior" ? "senior" : "student";
 
-}); 
-app.post('/login', async (req,res)=>{
-let {email,password}=req.body;
-    let user = await userModel.findOne({email});
-    if(!user)return res.status(500).send("something went wrong");
-    bcrypt.compare(password,user.password,function (err,result){
-        if(result) { 
-           
-        let token = jwt.sign({email:email,userid:user._id}, process.env.JWT_SECRET, { expiresIn: "7d" });
-        res.cookie("token",token, COOKIE_OPTIONS);
-         res.status(200).redirect("/profile");
+    if (!username || !email || !password) {
+      return res.status(400).render("index", {
+        error: "Username, email, and password are required."
+      });
     }
-       else res.redirect("/login"); 
-    })
+
+    if (password.length < 4) {
+      return res.status(400).render("index", {
+        error: "Password must be at least 4 characters."
+      });
+    }
+
+    const existingUser = await userModel.findOne({ email });
+    if (existingUser) {
+      return res.status(409).render("index", {
+        error: "An account with this email is already registered."
+      });
+    }
+
+    const department =
+      role === "senior" && typeof req.body.department === "string"
+        ? req.body.department.trim().slice(0, 100)
+        : "";
+    const verificationNote =
+      role === "senior" && typeof req.body.verificationNote === "string"
+        ? req.body.verificationNote.trim().slice(0, 300)
+        : "";
+    let graduationYear;
+    if (role === "senior" && req.body.graduationYear) {
+      const yr = Number(req.body.graduationYear);
+      if (Number.isInteger(yr) && yr >= 1990 && yr <= 2040) {
+        graduationYear = yr;
+      }
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    const hash = await bcrypt.hash(password, salt);
+
+    const user = await userModel.create({
+      username,
+      email,
+      password: hash,
+      role,
+      seniorStatus: role === "senior" ? "pending" : "none",
+      department,
+      graduationYear,
+      verificationNote
+    });
+
+    const token = jwt.sign(
+      { email: user.email, userid: user._id, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+    res.cookie("token", token, COOKIE_OPTIONS);
+
+    if (user.role === "senior") {
+      return res.redirect("/senior/dashboard");
+    }
+    return res.redirect("/profile");
+  } catch (err) {
+    console.error("Registration error:", err);
+    return res.status(500).render("index", {
+      error: "Registration failed. Please try again."
+    });
+  }
+});
+
+app.post('/login', async (req, res) => {
+  const returnTo = getSafeReturnTo(req.body.returnTo, "");
+  try {
+    const rawEmail = typeof req.body.email === "string" ? req.body.email.trim() : "";
+    const password = typeof req.body.password === "string" ? req.body.password : "";
+
+    if (!rawEmail || !password) {
+      return res.status(400).render("login", {
+        error: "Please enter both email and password.",
+        returnTo
+      });
+    }
+
+    let user = await userModel.findOne({ email: rawEmail });
+    if (!user && rawEmail !== rawEmail.toLowerCase()) {
+      user = await userModel.findOne({ email: rawEmail.toLowerCase() });
+    }
+    if (!user) {
+      return res.status(401).render("login", {
+        error: "Invalid email or password.",
+        returnTo
+      });
+    }
+
+    const result = await bcrypt.compare(password, user.password);
+    if (!result) {
+      return res.status(401).render("login", {
+        error: "Invalid email or password.",
+        returnTo
+      });
+    }
+
+    const userRole = user.role === "senior" ? "senior" : "student";
+    const token = jwt.sign(
+      { email: user.email, userid: user._id, role: userRole },
+      process.env.JWT_SECRET,
+      { expiresIn: "7d" }
+    );
+    res.cookie("token", token, COOKIE_OPTIONS);
+
+    const pendingCookie = req.cookies && req.cookies.pendingAction;
+    if (pendingCookie) {
+      res.clearCookie("pendingAction");
+      try {
+        const action = jwt.verify(pendingCookie, process.env.JWT_SECRET);
+        if (action && action.type === "question") {
+          const safeTarget = getSafeReturnTo(action.returnTo, "/senior-guidance#ask-senior");
+          if (userRole !== "student") {
+            return res.redirect(
+              "/senior-guidance?error=" +
+                encodeURIComponent("Only student accounts can submit questions. Seniors can answer questions from the Senior Dashboard.") +
+                "#ask-senior"
+            );
+          }
+          const qText = typeof action.questionText === "string" ? action.questionText.trim() : "";
+          const qCat = typeof action.category === "string" ? action.category.trim() : "";
+          if (qText.length >= 10 && qText.length <= 1000 && seniorQuestionModel.CATEGORIES.includes(qCat)) {
+            await seniorQuestionModel.create({
+              askedBy: user._id,
+              questionText: qText,
+              category: qCat,
+              status: "open"
+            });
+            const base = safeTarget.startsWith("/profile") ? "/profile" : "/senior-guidance";
+            const hash = safeTarget.startsWith("/profile") ? "#my-questions" : "#ask-senior";
+            return res.redirect(
+              `${base}?success=${encodeURIComponent("Your question has been submitted! Verified seniors will answer it soon.")}${hash}`
+            );
+          }
+          return res.redirect(safeTarget);
+        }
+
+        if (action && action.type === "bookmark" && action.postId) {
+          const post = await guidancePostModel.findById(action.postId).catch(() => null);
+          if (post) {
+            const alreadySaved = (user.bookmarks || []).some(
+              (id) => id.toString() === post._id.toString()
+            );
+            if (!alreadySaved) {
+              user.bookmarks.push(post._id);
+              await user.save();
+            }
+          }
+          return res.redirect(
+            getSafeReturnTo(action.returnTo, `/senior-guidance/posts/${action.postId}`)
+          );
+        }
+      } catch (actionErr) {
+        // Ignore expired/invalid pendingAction cookie and fall back to normal redirect
+      }
+    }
+
+    if (returnTo && (!returnTo.startsWith("/senior/") || userRole === "senior")) {
+      return res.redirect(returnTo);
+    }
+
+    if (userRole === "senior") {
+      return res.redirect("/senior/dashboard");
+    }
+    return res.redirect("/profile");
+  } catch (err) {
+    console.error("Login error:", err);
+    return res.status(500).render("login", {
+      error: "Login failed. Please try again.",
+      returnTo
+    });
+  }
 });
 app.get('/logout',(req,res)=>{
 res.clearCookie("token", COOKIE_OPTIONS);
+res.clearCookie("pendingAction");
 res.redirect("/login");
 });
 app.post("/create-post", isLoggedIn, async (req, res) => {
@@ -349,25 +535,13 @@ app.post("/deletecomment/:id", isLoggedIn, async (req, res) => {
   }
 });
 
+app.use(seniorGuidanceRoutes);
+app.use(createSeniorDashboardRouter(upload));
+
 app.get(["/delete/:id", "/deleteitem/:id", "/deletecomment/:id"], (req, res) => {
   res.status(405).send("Method Not Allowed: Deletion must be performed via POST with CSRF protection");
 });
-function isLoggedIn(req, res, next) {
-  res.setHeader("Cache-Control", "no-store");
-    const token = req.cookies.token;
 
-    if (!token) {
-        return res.redirect("/"); 
-    }
-
-    try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
-        req.user = decoded;
-        next();
-    } catch (err) {
-        return res.redirect("/");
-    }
-}
 const PORT = process.env.PORT || 3000; 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);

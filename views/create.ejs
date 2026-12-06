@@ -9,43 +9,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-   <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-  <div class="container-fluid">
-    
-    <!-- Logo -->
-    <a class="navbar-brand fw-bold">CampusSync</a>
-
-    <!-- Toggle button (mobile) -->
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-      <span class="navbar-toggler-icon"></span>
-    </button>
-
-    <!-- Links -->
-    <div class="collapse navbar-collapse" id="navbarNav">
-      <ul class="navbar-nav ms-auto">
-
-
-        <li class="nav-item">
-          <a class="nav-link active" href="/discussion">Discussion</a>
-        </li>
-
-        <li class="nav-item">
-          <a class="nav-link text-warning fw-bold" href="/marketplace">Buy Item</a>
-        </li>
-
-        
-<li class="nav-item">
-  <a class="nav-link text-primary fw-bold" href="/profile">Profile</a>
-</li>
-         <li class="nav-item">
-          <a class="btn btn-outline-danger ms-lg-3 mt-2 mt-lg-0" href="/logout">Logout</a>
-        </li>
-
-      </ul>
-    </div>
-
-  </div>
-</nav>
+   <%- include('partials/navbar', { activePage: 'discussion' }) %>
    <div class="container">
     <div class="left">
         <h1>Share your<span class="f-style"> Knowledge</span>,<br>with the hub</h1>

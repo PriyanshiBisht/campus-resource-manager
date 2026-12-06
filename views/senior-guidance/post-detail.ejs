@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= post.title %> | Senior Guidance</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+  <link rel="stylesheet" href="/guidance.css">
+</head>
+<body>
+  <%- include('../partials/navbar', { activePage: 'senior-guidance' }) %>
+
+  <div class="container mt-4">
+    <div class="mb-3">
+      <a href="/senior-guidance#latest-guidance" class="btn btn-outline-dark btn-sm">&larr; Back to Guidance</a>
+    </div>
+
+    <div class="row g-4">
+      <div class="<%= relatedPosts.length > 0 ? 'col-12 col-lg-8' : 'col-12 col-lg-10 mx-auto' %>">
+        <article class="card shadow-sm border-0 p-4 rounded-3">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <span class="badge bg-primary"><%= post.category %></span>
+            <small class="text-muted">
+              <%= new Date(post.createdAt).toDateString() %> &middot; <%= post.readTimeMinutes || 2 %> min read
+            </small>
+          </div>
+
+          <h3 class="fw-bold mb-3"><%= post.title %></h3>
+
+          <% if (post.summary) { %>
+            <p class="text-muted border-start border-primary border-3 ps-3 mb-4"><%= post.summary %></p>
+          <% } %>
+
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 py-3 border-top border-bottom mb-4">
+            <div class="d-flex align-items-center gap-3">
+              <% if (post.mentorProfile && post.mentorProfile.profilePicture) { %>
+                <img src="<%= post.mentorProfile.profilePicture %>" alt="<%= post.mentorProfile.fullName %>" class="mentor-avatar border" style="width: 44px; height: 44px;">
+              <% } else { %>
+                <div class="mentor-avatar-fallback bg-primary text-white" style="width: 44px; height: 44px; font-size: 1rem;">
+                  <%= post.mentorProfile ? post.mentorProfile.fullName.charAt(0).toUpperCase() : (post.author ? post.author.username.charAt(0).toUpperCase() : 'S') %>
+                </div>
+              <% } %>
+              <div>
+                <% if (post.mentorProfile) { %>
+                  <a href="/senior-guidance/mentors/<%= post.mentorProfile._id %>" class="fw-bold text-decoration-none text-dark d-block">
+                    <%= post.mentorProfile.fullName %>
+                  </a>
+                  <small class="text-muted">
+                    <%= post.mentorProfile.department %> &middot; Class of <%= post.mentorProfile.graduationYear %>
+                  </small>
+                <% } else { %>
+                  <div class="fw-bold">@<%= post.author ? post.author.username : 'Senior' %></div>
+                  <small class="text-muted">Verified Senior Mentor</small>
+                <% } %>
+              </div>
+            </div>
+
+            <form action="/senior-guidance/posts/<%= post._id %>/bookmark" method="POST">
+              <input type="hidden" name="_csrf" value="<%= locals.csrfToken || '' %>">
+              <input type="hidden" name="redirectTo" value="/senior-guidance/posts/<%= post._id %>">
+              <button type="submit" class="btn btn-sm <%= isBookmarked ? 'btn-success' : 'btn-outline-primary' %>">
+                <%= isBookmarked ? 'Bookmarked' : (locals.currentUser ? 'Bookmark' : 'Bookmark (Login Required)') %>
+              </button>
+            </form>
+          </div>
+
+          <div class="article-content"><%= post.content %></div>
+        </article>
+      </div>
+
+      <% if (relatedPosts.length > 0) { %>
+        <div class="col-12 col-lg-4">
+          <div class="card shadow-sm border-0 p-4 rounded-3">
+            <h5 class="fw-bold mb-3">More in <%= post.category %></h5>
+            <div class="d-flex flex-column gap-3">
+              <% relatedPosts.forEach(rel => { %>
+                <div class="border-bottom pb-2">
+                  <a href="/senior-guidance/posts/<%= rel._id %>" class="fw-semibold text-decoration-none text-dark d-block mb-1">
+                    <%= rel.title %>
+                  </a>
+                  <small class="text-muted">
+                    By <%= rel.mentorProfile ? rel.mentorProfile.fullName : (rel.author ? '@' + rel.author.username : 'Senior') %>
+                  </small>
+                </div>
+              <% }) %>
+            </div>
+          </div>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <%- include('../partials/footer') %>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+</body>
+</html>
